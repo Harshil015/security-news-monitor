@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ article.title }} · Security News Monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar compact">
+    <div><p class="eyebrow">ARTICLE INTELLIGENCE</p><h1>Article details</h1></div>
+    <a class="button secondary" href="{{ url_for('index') }}">← Dashboard</a>
+  </header>
+  <main class="container detail-container">
+    <article class="panel detail-panel">
+      <div class="article-meta"><span class="source">{{ article.source }}</span><span>{{ article.published_at or 'Publication date unavailable' }}</span></div>
+      <h2>{{ article.title }}</h2>
+      <p class="muted">Captured {{ article.fetched_at }} (UTC)</p>
+      {% if article.summary %}<h3>Feed summary</h3><p class="detail-summary">{{ article.summary }}</p>{% endif %}
+      <a class="button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read original article ↗</a>
+    </article>
+
+    <section class="panel">
+      <h2>Detected CVE references</h2>
+      <p class="muted">A match in a news excerpt is not confirmation of exploitability, affected versions, or applicability to your environment.</p>
+      {% for cve in article.cves %}
+        <div class="cve-row">
+          <div><strong>{{ cve.cve_id }}</strong>{% if cve.severity %}<span class="tag {{ 'critical' if cve.severity == 'Critical' else 'high' if cve.severity == 'High' else 'medium' if cve.severity == 'Medium' else 'low' }}">{{ cve.severity }}</span>{% endif %}</div>
+          {% if cve.cvss_score is not none %}<p>CVSS {{ '%.1f'|format(cve.cvss_score) }}</p>{% else %}<p class="muted">CVSS score not available in this record.</p>{% endif %}
+          {% if cve.description %}<p>{{ cve.description }}</p>{% endif %}
+          {% if cve.affected_products %}<p><strong>Affected product candidates (NVD CPE):</strong> {{ cve.affected_products|join(', ') }}</p>{% endif %}
+          {% if cve.context %}<p class="context">Article context: {{ cve.context }}</p>{% endif %}
+          {% if cve.nvd_url %}<a class="read-link" href="{{ cve.nvd_url }}" target="_blank" rel="noopener noreferrer">NVD record ↗</a>{% endif %}
+          <small>Enrichment status: {{ cve.nvd_status }}</small>
+        </div>
+      {% else %}<p>No CVE identifiers were found in the available feed excerpt.</p>{% endfor %}
+    </section>
+  </main>
+</body>
+</html>

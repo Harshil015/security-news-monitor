@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security News Monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">THREAT INTELLIGENCE · PERSONAL MONITOR</p>
+      <h1>Security News Monitor</h1>
+      <p class="muted">Recent reporting, CVE mentions, and vulnerability context in one place.</p>
+    </div>
+    <form method="post" action="{{ url_for('scrape_now') }}">
+      <button class="button" type="submit">Refresh feeds</button>
+    </form>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <section class="stats">
+      <div class="stat"><span class="stat-label">ARTICLES STORED</span><strong>{{ stats.total_articles }}</strong></div>
+      <div class="stat"><span class="stat-label">UNIQUE CVE REFERENCES</span><strong>{{ stats.total_cves }}</strong></div>
+      <div class="stat"><span class="stat-label">CVSS ≥ 7.0</span><strong>{{ stats.high_or_critical }}</strong></div>
+      <div class="stat"><span class="stat-label">LAST FEED CHECK (UTC)</span><strong class="small-stat">{{ stats.last_run or 'Not run yet' }}</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading">
+        <div><h2>Threat feed</h2><p class="muted">Search and narrow stored articles.</p></div>
+        <span class="count">{{ articles|length }} result(s), max 100</span>
+      </div>
+      <form class="filters" method="get" action="{{ url_for('index') }}">
+        <label>Keyword<input type="search" name="q" value="{{ filters.q }}" placeholder="ransomware, zero-day, Microsoft..."></label>
+        <label>Source<select name="source"><option value="">All sources</option>{% for source in sources %}<option value="{{ source.name }}" {% if filters.source == source.name %}selected{% endif %}>{{ source.name }}</option>{% endfor %}</select></label>
+        <label>CVE ID<input name="cve" value="{{ filters.cve }}" placeholder="CVE-2026-12345"></label>
+        <label>Severity<select name="severity"><option value="">Any severity</option>{% for level in ['Critical','High','Medium','Low','None'] %}<option value="{{ level }}" {% if filters.severity == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select></label>
+        <label>From<input type="date" name="date_from" value="{{ filters.date_from }}"></label>
+        <label>To<input type="date" name="date_to" value="{{ filters.date_to }}"></label>
+        <div class="filter-actions"><button class="button" type="submit">Apply filters</button><a class="reset" href="{{ url_for('index') }}">Reset</a></div>
+      </form>
+    </section>
+
+    <section class="article-list">
+      {% for article in articles %}
+        <article class="article-card">
+          <div class="article-meta"><span class="source">{{ article.source }}</span><span>{{ article.published_at or 'Publication date unavailable' }}</span></div>
+          <h3><a href="{{ url_for('article_detail', article_id=article.id) }}">{{ article.title }}</a></h3>
+          {% if article.summary %}<p class="summary">{{ article.summary }}</p>{% endif %}
+          <div class="article-footer">
+            <div class="tags">
+              {% if article.cve_list %}<span class="tag cve">{{ article.cve_list }}</span>{% else %}<span class="tag">No CVE detected in feed excerpt</span>{% endif %}
+              {% if article.max_cvss is not none %}<span class="tag {{ 'critical' if article.max_cvss >= 9 else 'high' if article.max_cvss >= 7 else 'medium' if article.max_cvss >= 4 else 'low' }}">Max CVSS {{ '%.1f'|format(article.max_cvss) }}</span>{% endif %}
+            </div>
+            <a class="read-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Open publisher ↗</a>
+          </div>
+        </article>
+      {% else %}
+        <div class="empty"><h3>No articles yet</h3><p>Run a feed refresh to collect recent items. The first run may take a few seconds.</p></div>
+      {% endfor %}
+    </section>
+
+    <section class="panel runs-panel">
+      <div class="section-heading"><div><h2>Recent feed checks</h2><p class="muted">Errors are recorded per source so one failed feed does not stop the others.</p></div></div>
+      {% if runs %}<div class="runs">{% for run in runs %}<div class="run-row"><strong>{{ run.source }}</strong><span>{{ run.finished_at }}</span><span>{{ run.inserted_count }} new / {{ run.fetched_count }} read</span>{% if run.error %}<span class="error-text">Error: {{ run.error }}</span>{% else %}<span class="ok-text">OK</span>{% endif %}</div>{% endfor %}</div>{% else %}<p class="muted">No scrape history yet.</p>{% endif %}
+    </section>
+    <footer>Feed summaries and CVE references are informational. Verify impact and remediation with vendor advisories and authoritative vulnerability records.</footer>
+  </main>
+</body>
+</html>
